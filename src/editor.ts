@@ -24,6 +24,8 @@ import {
   hostSeams,
 } from "@latentic/live-markdown-core/editorSurface";
 import { drawnCaret } from "@latentic/live-markdown-core/codemirror/caretLayer";
+import { mathPlugin } from "@latentic/live-markdown-core/codemirror/math/mathPlugin";
+import { latexCompletion, editableMath } from "./latex";
 import { imageURL, desktop, write, type Entry } from "./files";
 export type Mode = "live" | "source" | "read";
 type Heading = { level: number; label: string; pos: number };
@@ -51,6 +53,7 @@ const commonSearch = [
 function surface(mode: Mode) {
   if (mode === "source")
     return [
+      latexCompletion,
       markdown({ base: markdownLanguage }),
       syntaxHighlighting(defaultHighlightStyle),
       lineNumbers(),
@@ -59,10 +62,15 @@ function surface(mode: Mode) {
       EditorView.lineWrapping,
     ];
   return [
+    mode === "live" ? latexCompletion : [],
     // 与源码模式共用系统原生光标，保留独立的选区绘制层。
-    editingSurface(rich.grammar).filter((extension) => extension !== drawnCaret),
+    editingSurface(rich.grammar).filter(
+      (extension) => extension !== drawnCaret,
+    ),
     markdownDecorationsPlugin,
-    rich.extensions,
+    mode === "live"
+      ? rich.extensions.map((ext) => (ext === mathPlugin ? editableMath : ext))
+      : rich.extensions,
     mode === "read"
       ? [
           EditorState.readOnly.of(true),

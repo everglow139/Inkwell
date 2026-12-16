@@ -1,10 +1,10 @@
-# Inkwell 0.2.2
+# Inkwell 0.3.0
 
 面向 Windows x64 的本地 Markdown 编辑器。Tauri 2 提供桌面窗口和 Rust 文件操作，React 负责界面，CodeMirror 6 维护各标签页的文本、选区和撤销历史。
 
 ## 开始写作
 
-本次构建的免安装版在 `release/0.2.2/Inkwell.exe`，需要 Windows WebView2 运行时。也可运行同目录中的 x64 安装程序。构建产物未签名。
+本次构建的免安装版在 `release/0.3.0/Inkwell.exe`，需要 Windows WebView2 运行时。也可运行同目录中的 x64 安装程序。构建产物未签名。
 
 第一次启动会在 `%LOCALAPPDATA%\app.inkwell.editor\示例文稿` 下补齐缺失的示例文档和插图。这里的示例是可编辑的本地文件。点击右上角的更多菜单打开个人文件，或在侧栏选择工作目录。
 
@@ -22,6 +22,19 @@
 | F8 / Esc | 切换专注模式 / 退出专注 |
 
 用右下角的按钮进入阅读模式。即时编辑会隐藏格式标记，需要精确控制标记或修改 YAML 时请切换到源码。文档大纲按井号标题生成。默认禁用外部链接跳转和远程图片加载。可引用当前文档目录及子目录的本地图片，另存到别处时需相应迁移图片。粘贴的图片默认以内嵌数据保存。
+
+## LaTeX 命令补全和公式片段
+
+在即时编辑或源码模式下输入反斜杠和命令开头，例如 `\alp`。用 ↑ 或 ↓ 选择候选，Tab 或 Enter 确认，Esc 取消。正文中确认后自动包裹一对 `$`。已有 `$…$` 或 `$$…$$` 公式内只插入命令。点击已渲染的公式可继续编辑，把光标移出公式后恢复排版。代码块和行内代码不触发补全。
+
+| 输入 | 用途 |
+| --- | --- |
+| `\frac`、`\sqrt` | 分式、平方根 |
+| `\int`、`\sum`、`\prod`、`\lim` | 定积分、求和、连乘、极限 |
+| `\matrix`、`\pmatrix`、`\bmatrix` | 2 × 2 矩阵，无括号、圆括号或方括号 |
+| `\cases` | 分段函数 |
+
+插入片段后直接输入即可覆盖选中的示例值。Tab 切到下一处，Shift + Tab 返回上一处。补全在本机运行，无需配置 AI。
 
 ## AI 写作助手
 
@@ -66,10 +79,15 @@ Windows 开发环境使用 Node.js 24、npm、Rust stable MSVC、Visual Studio C
 - build 生成 `src-tauri/target/release/inkwell.exe`。package 还会在 `src-tauri/target/release/bundle/nsis` 下生成安装程序。release 目录是本次交付的快照。
 - 正式发布前需在真实输入法和不同 Windows 缩放比例下复核，并验证安装、升级和卸载。
 
+## 持续集成
+
+`.github/workflows/ci.yml` 在推送和拉取请求时自动运行。两个 Windows 任务分别执行 npm 锁定安装、TypeScript 检查、Vite 构建及 Edge 交互测试，以及 Rust 格式检查和锁定依赖的单元测试。AI 测试使用模拟接口，不需要 API 密钥。CI 不发布安装包。
+
 ## 代码导航
 
 | 位置 | 职责 |
 | --- | --- |
+| src/latex.ts | 公式补全、片段与即时编辑 |
 | src/editor.ts | CodeMirror 扩展、视图切换、字数与大纲、草稿和保存队列 |
 | src/workspace.ts | 标签页、打开目录、恢复、冲突与关闭流程 |
 | src/files.ts | Tauri 命令及浏览器预览适配 |
@@ -79,7 +97,7 @@ Windows 开发环境使用 Node.js 24、npm、Rust stable MSVC、Visual Studio C
 | src/Assistant.tsx、src/Assistant.css | AI 侧栏、预览与受控写回 |
 | src-tauri/src/credentials.rs | 密钥保存、按端点读取与删除 |
 | src-tauri/src/ai.rs | 模型请求、取消、接口地址与响应校验 |
-| editor.spec.ts、assistant.spec.ts | Edge 编辑与 AI 交互回归测试 |
+| editor.spec.ts、assistant.spec.ts、latex.spec.ts | Edge 编辑与 AI 交互回归测试 |
 
 ## 组件与范围
 

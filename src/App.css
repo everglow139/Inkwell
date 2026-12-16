@@ -573,3 +573,44 @@ kbd {
     padding-inline: 28px;
   }
 }
+
+/* 公式补全跟随编辑器主题。 */
+.page .cm-editor .cm-tooltip.cm-tooltip-autocomplete {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 6px 22px #131e1920;
+}
+.page .cm-editor .cm-tooltip-autocomplete > ul {
+  min-width: 190px;
+  max-height: min(270px, 40vh);
+  scrollbar-width: thin;
+}
+.page .cm-editor .cm-tooltip-autocomplete > ul > li {
+  font:
+    14px/1.65 Consolas,
+    monospace;
+  padding: 3px 9px;
+  border-radius: 4px;
+}
+.page .cm-editor .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  color: var(--green);
+  background: var(--selected);
+}
+.page .cm-completionDetail {
+  float: right;
+  font:
+    13px/1.7 "Segoe UI",
+    "Microsoft YaHei UI",
+    sans-serif;
+  color: var(--mid);
+}
+.page .cm-editor .cm-snippetField {
+  border-bottom: 1px dotted var(--green);
+  background: var(--hover);
+}
+.live :is(.cm-math-inline, .cm-math-block) {
+  cursor: text;
+}
