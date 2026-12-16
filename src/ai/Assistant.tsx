@@ -4,6 +4,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { type Text } from "@codemirror/state";
 import {
   Check,
+  CircleHelp,
   ChevronDown,
   Copy,
   Languages,
@@ -23,7 +24,13 @@ import "./Assistant.css";
 
 type Config = { base: string; model: string };
 type KeyStatus = "saved" | "session" | "empty" | "checking";
-type Suggestion = { doc: Text; from: number; to: number; text: string };
+type Suggestion = {
+  doc: Text;
+  from: number;
+  to: number;
+  question?: string;
+  text: string;
+};
 const actions = [
   {
     label: "协作",
@@ -49,6 +56,13 @@ const actions = [
     icon: TextAlignStart,
     hint: "可指定字数或格式，例如用三条要点概括。",
     instruction: "概括素材中的要点和结论，只输出摘要。",
+  },
+  {
+    label: "问答",
+    icon: CircleHelp,
+    hint: "输入问题，例如：这段话的核心观点是什么？",
+    instruction:
+      "请直接回答用户的问题。若附有素材，结合素材作答，区分原文与推断。依据不足时说明，不要编造。默认用提问的语言回答。",
   },
 ];
 export function initialConfig(): Config {
@@ -122,6 +136,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
   const preview = useRef<HTMLDivElement>(null);
   const { doc, selection } = note.view.state;
   const action = actions[mode];
+  const qa = action.label === "问答";
   const previous = scope === "previous" ? result : undefined;
   const from =
     previous?.from ??
@@ -146,7 +161,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
     host &&
     config.model &&
     !settings &&
-    (mode === 0 ? prompt.trim() : length > 0) &&
+    (mode === 0 || qa ? prompt.trim() : length > 0) &&
     !(previous && stale);
   function cancel() {
     const id = pending.current;
@@ -226,7 +241,13 @@ export default function Assistant({ note, config, configure, close }: Props) {
         request: { id, ...config, instruction, context },
       });
       if (pending.current !== id) return;
-      setResult({ doc, from, to, text });
+      setResult({
+        doc,
+        from,
+        to,
+        text,
+        question: qa ? prompt.trim() : undefined,
+      });
       setPrompt("");
     } catch (e) {
       if (pending.current === id) setError(String(e));
@@ -400,6 +421,13 @@ export default function Assistant({ note, config, configure, close }: Props) {
                   aria-pressed={mode === i}
                   className={mode === i ? "on" : ""}
                   onClick={() => {
+                    if (i !== mode && (qa || actions[i].label === "问答")) {
+                      setScope(
+                        actions[i].label === "问答" ? "none" : "selection",
+                      );
+                      setPrompt("");
+                      setResult(undefined);
+                    }
                     setMode(i);
                     setError("");
                   }}
@@ -421,9 +449,13 @@ export default function Assistant({ note, config, configure, close }: Props) {
                     ? "选区（未选中，不发送正文）"
                     : "选中文字"}
                 </option>
-                <option value="none">仅发送要求</option>
+                <option value="none">{qa ? "仅发送问题" : "仅发送要求"}</option>
                 <option value="document">整篇文档</option>
-                {result && <option value="previous">上一版结果</option>}
+                {result && (
+                  <option value="previous">
+                    {qa ? "上一条回答" : "上一版结果"}
+                  </option>
+                )}
               </select>
             </label>
             {mode === 1 && (
@@ -451,7 +483,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
               </label>
             )}
             <textarea
-              aria-label="写作要求"
+              aria-label={qa ? "问题" : "写作要求"}
               value={prompt}
               disabled={busy}
               placeholder={action.hint}
@@ -482,11 +514,13 @@ export default function Assistant({ note, config, configure, close }: Props) {
             ) : (
               <button className="primary send" disabled={!canAsk} onClick={ask}>
                 <Send />
-                生成{action.label === "协作" ? "建议" : action.label}{" "}
+                {qa
+                  ? "提问"
+                  : "生成" + (mode === 0 ? "建议" : action.label)}{" "}
                 <kbd>Ctrl ↵</kbd>
               </button>
             )}
-            {!length && mode !== 0 && (
+            {!qa && !length && mode !== 0 && (
               <p>请在编辑器中选中文字，或手动切换发送范围。</p>
             )}
           </>
@@ -499,7 +533,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
         {result && !settings && (
           <div ref={preview} className="ai-result">
             <div className="ai-row">
-              <strong>结果预览</strong>
+              <strong>{result.question ? "AI 回答" : "结果预览"}</strong>
               <i />
               <button
                 title="复制结果"
@@ -515,8 +549,11 @@ export default function Assistant({ note, config, configure, close }: Props) {
                 <Copy />
               </button>
             </div>
+            {result.question && (
+              <p style={{ overflowWrap: "anywhere" }}>{result.question}</p>
+            )}
             <pre>{result.text}</pre>
-            {stale ? (
+            {result.question ? null : stale ? (
               <p>原文已更改，请重新生成或复制结果。</p>
             ) : readonly ? (
               <p>切换到编辑模式后可以插入结果。</p>
@@ -546,14 +583,14 @@ export default function Assistant({ note, config, configure, close }: Props) {
                 disabled={busy}
                 onClick={() => {
                   setScope("previous");
-                  setMode(0);
+                  if (!result.question) setMode(0);
                   setPrompt("");
                   document
                     .querySelector<HTMLTextAreaElement>(".assistant textarea")
                     ?.focus();
                 }}
               >
-                继续修改这一版
+                {result.question ? "基于这条回答追问" : "继续修改这一版"}
               </button>
             )}
           </div>

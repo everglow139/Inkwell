@@ -79,3 +79,32 @@ test("默认记住密钥，设置不回显，切换会话保存和删除", async
   await p.getByText("清除配置").click();
   await expect(p.getByLabel("API 地址")).toHaveValue("");
 });
+
+test("问答默认只发送问题，可选择原文并基于回答追问", async ({ page: p }) => {
+  await p.getByRole("button", { name: "问答", exact: true }).click();
+  const send = p.locator(".assistant .send");
+  const input = p.getByLabel("问题", { exact: true });
+  await expect(send).toBeDisabled();
+  await input.fill("湖畔是什么意思？");
+  await send.click();
+  await expect(p.getByText("AI 回答", { exact: true })).toBeVisible();
+  expect(await p.evaluate(() => sessionStorage.lastContext)).toBe("");
+  await expect(p.locator(".ai-result pre")).toHaveText("Lakeside");
+  await expect(p.locator(".ai-result").getByText(/替换|插入|追加/)).toHaveCount(
+    0,
+  );
+  await p.getByLabel("发送范围").selectOption("selection");
+  await input.fill("选中了什么？");
+  await send.click();
+  await expect
+    .poll(() => p.evaluate(() => sessionStorage.lastContext))
+    .toBe("湖畔");
+  await p.getByText("基于这条回答追问").click();
+  await expect(input).toHaveValue("");
+  await input.fill("举个例子");
+  await send.click();
+  await expect
+    .poll(() => p.evaluate(() => sessionStorage.lastContext))
+    .toBe("Lakeside");
+  await expect(p.locator(".cm-content")).toHaveText("保留。湖畔");
+});
