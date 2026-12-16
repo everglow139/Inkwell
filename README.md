@@ -91,16 +91,18 @@ Windows 开发环境使用 Node.js 24、npm、Rust stable MSVC、Visual Studio C
 
 | 位置 | 职责 |
 | --- | --- |
-| src/latex.ts | 公式补全、片段与即时编辑 |
-| src/editor.ts | CodeMirror 扩展、视图切换、字数与大纲、草稿和保存队列 |
-| src/workspace.ts | 标签页、打开目录、恢复、冲突与关闭流程 |
-| src/files.ts | Tauri 命令及浏览器预览适配 |
-| src/App.tsx、src/App.css | 中文界面、快捷键、排版与四套主题 |
+| src/editor/latex.ts | 公式补全、片段与即时编辑 |
+| src/editor/editor.ts | CodeMirror 扩展、视图切换、字数与大纲、草稿和保存队列 |
+| src/workspace/workspace.ts | 标签页、打开目录、恢复、冲突与关闭流程 |
+| src/workspace/files.ts | Tauri 命令及浏览器预览适配 |
+| src/App.tsx、src/styles/global.css | 中文界面、快捷键、排版与四套主题 |
 | src-tauri/src/lib.rs | Rust 文件选择、受限图片协议、写入与测试 |
-| public | 图标、示例文稿、原创湖景 SVG |
-| src/Assistant.tsx、src/Assistant.css | AI 侧栏、预览与受控写回 |
+| public/mark.svg、public/samples/ | 图标、示例文稿、原创湖景 SVG |
+| src/workspace/session.ts、src-tauri/src/session.rs | 会话保存与恢复 |
+| src/ai/Assistant.tsx、src/ai/Assistant.css | AI 侧栏、预览与受控写回 |
 | src-tauri/src/credentials.rs | 密钥保存、按端点读取与删除 |
 | src-tauri/src/ai.rs | 模型请求、取消、接口地址与响应校验 |
+| `tests/fixtures/tauri.ts` | 浏览器测试共用的 Tauri 模拟环境 |
 | `tests/` | Playwright 回归测试，覆盖编辑器、AI、LaTeX 和会话恢复 |
 
 ## 组件与范围

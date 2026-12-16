@@ -16,9 +16,9 @@ import {
   TextAlignStart,
   X,
 } from "lucide-react";
-import type { Note } from "./editor";
-import { desktop } from "./files";
-import { book } from "./workspace";
+import type { Note } from "../editor/editor";
+import { desktop } from "../workspace/files";
+import { book } from "../workspace/workspace";
 import "./Assistant.css";
 
 type Config = { base: string; model: string };

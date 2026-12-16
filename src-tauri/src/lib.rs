@@ -75,13 +75,19 @@ async fn samples(app: tauri::AppHandle, files: State<'_, Files>) -> Result<Entry
         .join("示例文稿");
     fs::create_dir_all(&root).map_err(err)?;
     for (file, text) in [
-        ("湖畔手记.md", include_str!("../../public/湖畔手记.md")),
-        ("写作指南.md", include_str!("../../public/写作指南.md")),
+        (
+            "湖畔手记.md",
+            include_str!("../../public/samples/湖畔手记.md"),
+        ),
+        (
+            "写作指南.md",
+            include_str!("../../public/samples/写作指南.md"),
+        ),
         (
             "Markdown 速查.md",
-            include_str!("../../public/Markdown 速查.md"),
+            include_str!("../../public/samples/Markdown 速查.md"),
         ),
-        ("lake.svg", include_str!("../../public/lake.svg")),
+        ("lake.svg", include_str!("../../public/samples/lake.svg")),
     ] {
         let p = root.join(file);
         if !p.exists() {

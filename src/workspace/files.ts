@@ -42,7 +42,9 @@ export async function pick(folder: boolean): Promise<Entry | null> {
 }
 export async function read(entry: Entry) {
   if (desktop) return invoke<string>("read_doc", { id: entry.id });
-  return webFiles.get(entry.id) ?? (await fetch("/" + entry.name)).text();
+  return (
+    webFiles.get(entry.id) ?? (await fetch("/samples/" + entry.name)).text()
+  );
 }
 export async function write(
   file: Entry | null,
@@ -69,7 +71,7 @@ export async function write(
 export function imageURL(file: Entry | null, src: string) {
   if (/^data:image\/(png|jpeg|webp|gif);base64,/i.test(src)) return src;
   if (!file || /^(?:[a-z]+:|[\\/])/i.test(src)) return "";
-  if (!desktop) return src === "lake.svg" ? "/lake.svg" : "";
+  if (!desktop) return src === "lake.svg" ? "/samples/lake.svg" : "";
   let relative = src;
   try {
     relative = decodeURIComponent(src);

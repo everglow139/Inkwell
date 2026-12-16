@@ -1,4 +1,4 @@
-import { Note } from "./editor";
+import { Note } from "../editor/editor";
 import { desktop, list, pick, read, samples, type Entry } from "./files";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { loadSession, saveSession } from "./session";

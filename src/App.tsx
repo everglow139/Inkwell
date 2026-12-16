@@ -39,11 +39,11 @@ import {
 } from "lucide-react";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
-import { book as b } from "./workspace";
-import { desktop, type Entry } from "./files";
-import type { Mode } from "./editor";
-import "./App.css";
-import Assistant, { initialConfig } from "./Assistant";
+import { book as b } from "./workspace/workspace";
+import { desktop, type Entry } from "./workspace/files";
+import type { Mode } from "./editor/editor";
+import "./styles/global.css";
+import Assistant, { initialConfig } from "./ai/Assistant";
 
 function Icon({
   icon: Svg,

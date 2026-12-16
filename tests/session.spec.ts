@@ -1,52 +1,8 @@
+import { installTauri } from "./fixtures/tauri";
 import { test, expect } from "@playwright/test";
 
 async function mockDesktop(p: import("@playwright/test").Page) {
-  await p.addInitScript(() => {
-    const entries = ["示例文稿", "湖畔手记.md", "笔记", "长文.md"].map(
-      (name, id) => ({ name, id, path: name, folder: id % 2 === 0 }),
-    );
-    Object.assign(window, {
-      isTauri: true,
-      __TAURI_INTERNALS__: {
-        metadata: { currentWindow: { label: "main" } },
-        transformCallback: () => 1,
-        invoke: async (cmd: string, args: { id: number; session: unknown }) => {
-          switch (cmd) {
-            case "load_session": {
-              if (!sessionStorage.state) return null;
-              const data = JSON.parse(sessionStorage.state);
-              for (const k of Object.keys(data.paths)) {
-                const id = data.paths[k];
-                data.paths[k] =
-                  sessionStorage.short && id < 3 ? null : entries[id];
-              }
-              return data;
-            }
-            case "save_session":
-              sessionStorage.state = JSON.stringify(args.session);
-              sessionStorage.written = "yes";
-              return;
-            case "plugin:window|destroy":
-              sessionStorage.closed = sessionStorage.state;
-              return;
-            case "save_doc":
-              return entries[3];
-            case "samples":
-              sessionStorage.calls = Number(sessionStorage.calls || 0) + 1;
-              return entries[0];
-            case "pick":
-              return entries[2];
-            case "children":
-              return [entries[args.id + 1]];
-            case "read_doc":
-              return sessionStorage.short ? "新" : "abcdefghij\n".repeat(400);
-            default:
-              return 1;
-          }
-        },
-      },
-    });
-  });
+  await installTauri(p, "session");
   await p.goto("/");
   await expect(p.locator(".tab")).toHaveCount(1);
 }
@@ -114,7 +70,7 @@ test("退出保存新文档并放弃已有文件的修改，重启仍保留两�
   await p.keyboard.press("Control+n");
   await p.keyboard.insertText("新建");
   await p.evaluate(async () => {
-    const path = "/src/workspace.ts";
+    const path = "/src/workspace/workspace.ts";
     (await import(path)).book.exit();
   });
   await p.getByRole("button", { name: "不保存", exact: true }).click();

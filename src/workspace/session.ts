@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { desktop, list, samples, type Entry } from "./files";
-import type { Note, Mode } from "./editor";
+import type { Note, Mode } from "../editor/editor";
 
 type Session<T> = {
   active: string;

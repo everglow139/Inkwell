@@ -1,51 +1,7 @@
+import { installTauri } from "./fixtures/tauri";
 import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page: p }) => {
-  await p.addInitScript(() => {
-    const file = { name: "湖畔手记.md", path: "demo.md", id: 1, folder: false };
-    const status = new Map<string, string>();
-    Object.assign(window, {
-      isTauri: true,
-      __TAURI_INTERNALS__: {
-        metadata: { currentWindow: { label: "main" } },
-        transformCallback: () => 1,
-        invoke: async (cmd: string, args: any) => {
-          switch (cmd) {
-            case "load_session":
-              return null;
-            case "samples":
-              return { ...file, folder: true, id: 0 };
-            case "children":
-              return [file];
-            case "read_doc":
-              return "保留。湖畔";
-            case "save_doc":
-              localStorage.wrote = "yes";
-              return file;
-            case "ai_key_status":
-              return status.get(args.base) ?? "empty";
-            case "configure_ai_key":
-              if (args.key || status.has(args.base))
-                status.set(args.base, args.remember ? "saved" : "session");
-              return;
-            case "forget_ai_key":
-              status.delete(args.base);
-              return;
-            case "ask_ai":
-              if ("key" in args.request) throw Error("重复传递密钥");
-              sessionStorage.lastContext = args.request.context;
-              if (args.request.instruction.includes("等待"))
-                await new Promise((r) => setTimeout(r, 500));
-              return "Lakeside";
-            case "stop_ai":
-              sessionStorage.stopped = "yes";
-              return;
-            default:
-              return 1;
-          }
-        },
-      },
-    });
-  });
+  await installTauri(p, "assistant");
   await p.goto("/");
   await expect(p.locator(".cm-content")).toHaveText("保留。湖畔");
   await p.keyboard.press("Control+End");

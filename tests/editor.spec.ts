@@ -1,3 +1,4 @@
+import { installTauri } from "./fixtures/tauri";
 import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -69,33 +70,7 @@ test("文档头、空行、下载、关闭与草稿恢复", async ({ page: p }) 
 });
 
 test("关闭确认期间暂停自动保存，取消关闭后恢复", async ({ page: p }) => {
-  await p.addInitScript(() => {
-    const file = { name: "湖畔手记.md", path: "test.md", id: 1, folder: false };
-    Object.assign(window, {
-      isTauri: true,
-      __TAURI_INTERNALS__: {
-        metadata: { currentWindow: { label: "main" } },
-        transformCallback: () => 1,
-        invoke: async (cmd: string, args: { text: string }) => {
-          switch (cmd) {
-            case "load_session":
-              return null;
-            case "samples":
-              return { ...file, folder: true, id: 0 };
-            case "children":
-              return [file];
-            case "read_doc":
-              return "# 测试";
-            case "save_doc":
-              localStorage.saved = args.text;
-              return file;
-            default:
-              return 1;
-          }
-        },
-      },
-    });
-  });
+  await installTauri(p, "editor");
   await p.reload();
   await expect(p.locator(".cm-heading--1")).toHaveText("测试");
   await p.keyboard.press("Control+End");

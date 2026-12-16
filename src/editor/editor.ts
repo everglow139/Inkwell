@@ -26,7 +26,7 @@ import {
 import { drawnCaret } from "@latentic/live-markdown-core/codemirror/caretLayer";
 import { mathPlugin } from "@latentic/live-markdown-core/codemirror/math/mathPlugin";
 import { latexCompletion, editableMath } from "./latex";
-import { imageURL, desktop, write, type Entry } from "./files";
+import { imageURL, desktop, write, type Entry } from "../workspace/files";
 export type Mode = "live" | "source" | "read";
 type Heading = { level: number; label: string; pos: number };
 const modes = new Compartment();
