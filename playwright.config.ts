@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
-  testMatch: "*.spec.ts",
+  testDir: "./tests",
+  testMatch: "**/*.spec.ts",
   use: {
     baseURL: "http://localhost:1420",
     channel: "msedge",

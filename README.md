@@ -101,7 +101,7 @@ Windows 开发环境使用 Node.js 24、npm、Rust stable MSVC、Visual Studio C
 | src/Assistant.tsx、src/Assistant.css | AI 侧栏、预览与受控写回 |
 | src-tauri/src/credentials.rs | 密钥保存、按端点读取与删除 |
 | src-tauri/src/ai.rs | 模型请求、取消、接口地址与响应校验 |
-| editor.spec.ts、assistant.spec.ts、latex.spec.ts | Edge 编辑与 AI 交互回归测试 |
+| `tests/` | Playwright 回归测试，覆盖编辑器、AI、LaTeX 和会话恢复 |
 
 ## 组件与范围
 
