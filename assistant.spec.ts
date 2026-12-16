@@ -10,6 +10,8 @@ test.beforeEach(async ({ page: p }) => {
         transformCallback: () => 1,
         invoke: async (cmd: string, args: any) => {
           switch (cmd) {
+            case "load_session":
+              return null;
             case "samples":
               return { ...file, folder: true, id: 0 };
             case "children":

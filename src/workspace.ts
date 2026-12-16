@@ -1,6 +1,7 @@
 import { Note } from "./editor";
 import { desktop, list, pick, read, samples, type Entry } from "./files";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { loadSession, saveSession } from "./session";
 class Workspace {
   tabs: Note[] = [];
   current?: Note;
@@ -8,7 +9,41 @@ class Workspace {
   folders = new Map<number, Entry[]>();
   expanded = new Set<number>();
   message = "";
-  notify = () => {};
+  render = () => {};
+  private ready = false;
+  private timer?: number;
+  private exitTab?: Note;
+  private closing = false;
+  private discarded = new Set<Note>();
+  private resumeEditing() {
+    this.exitTab = undefined;
+    this.discarded.clear();
+    this.tabs.forEach((t) => t.pauseAutosave(false));
+  }
+  notify = () => {
+    if (!this.ready) return;
+    this.render();
+    this.schedule();
+  };
+  schedule = () => {
+    if (!this.ready || this.closing || this.exitTab) return;
+    clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.checkpoint(), 300);
+  };
+  private async checkpoint() {
+    clearTimeout(this.timer);
+    if (!this.ready || !this.current) return;
+    try {
+      await saveSession(
+        this.root,
+        this.tabs,
+        this.exitTab?.key ?? this.current.key,
+      );
+    } catch {
+      this.message = "无法保存工作区，下次启动可能无法恢复当前位置";
+      this.render();
+    }
+  }
   messageTimer?: number;
   serial = 0;
   prompt?: { note: Note; exit: boolean };
@@ -42,31 +77,71 @@ class Workspace {
     this.add(null, "未命名 " + ++this.serial + ".md", "");
   }
   async start() {
-    const keys = Object.keys(localStorage).filter((k) =>
+    const drafts = new Map<string, { name: string; text: string }>();
+    const warnings: string[] = [];
+    for (const key of Object.keys(localStorage).filter((k) =>
       k.startsWith("draft:"),
-    );
-    for (const key of keys) {
+    )) {
       try {
-        const { name, text } = JSON.parse(localStorage.getItem(key)!);
-        const note = this.add(null, name, text);
-        note.key = key.slice(6);
-        if (!note.dirty) note.backup();
+        const draft = JSON.parse(localStorage.getItem(key)!);
+        if (typeof draft.name !== "string" || typeof draft.text !== "string")
+          throw Error();
+        drafts.set(key.slice(6), draft);
       } catch {
-        this.report("有一份草稿无法读取");
+        warnings.push("有一份草稿无法读取");
       }
     }
-    await this.run(async () => {
-      const root = await samples();
-      await this.setRoot(root);
-      if (!this.current) {
+    const recovered = drafts.size;
+    try {
+      const state = await loadSession();
+      if (!state) {
+        const root = await samples();
+        await this.setRoot(root);
         const first = this.folders
           .get(root.id)
           ?.find((f) => f.name === "湖畔手记.md");
         if (first) await this.open(first);
+      } else {
+        if ("root" in state.paths) {
+          try {
+            if (!state.paths.root) throw Error();
+            await this.setRoot(state.paths.root);
+          } catch {
+            warnings.push("上次的文件夹无法打开");
+          }
+        }
+        for (const tab of state.tabs) {
+          try {
+            const draft = drafts.get(tab.key);
+            const file = draft ? null : (state.paths[tab.key] ?? null);
+            if (!draft && tab.key in state.paths && !file) throw Error();
+            const text = draft?.text ?? (file ? await read(file) : "");
+            const note = this.add(file, file?.name ?? tab.name, text);
+            note.key = tab.key;
+            drafts.delete(tab.key);
+            note.restore(tab);
+          } catch {
+            warnings.push("无法恢复 " + tab.name);
+          }
+        }
+        this.current =
+          this.tabs.find((t) => t.key === state.active) ?? this.current;
       }
-    });
+    } catch {
+      warnings.push("无法读取上次的工作区");
+    }
+    for (const [key, { name, text }] of drafts)
+      this.add(null, name, text).key = key;
+    for (const t of this.tabs)
+      this.serial = Math.max(
+        this.serial,
+        Number(/^未命名 (\d+)\.md$/.exec(t.name)?.[1] ?? 0),
+      );
     if (!this.current) this.create();
-    if (keys.length) this.report("已恢复未保存的草稿，请另存为本地文件");
+    this.ready = true;
+    this.notify();
+    if (recovered) warnings.push("已恢复未保存的草稿，请另存为本地文件");
+    if (warnings.length) this.report(warnings.join("，"));
     if (desktop) {
       const win = getCurrentWindow();
       await win.onCloseRequested((event) => {
@@ -75,9 +150,11 @@ class Workspace {
       });
       window.addEventListener("focus", () => void this.check());
     }
-    window.addEventListener("pagehide", () =>
-      this.tabs.forEach((t) => t.backup()),
-    );
+    window.addEventListener("pagehide", () => {
+      if (this.closing) return;
+      this.tabs.forEach((t) => t.backup());
+      void this.checkpoint();
+    });
   }
   async check() {
     for (const tab of this.tabs) {
@@ -160,16 +237,33 @@ class Workspace {
     this.notify();
   }
   exit() {
-    if (this.prompt) return;
+    if (this.prompt || this.closing) return;
     if (this.tabs.some((t) => t.busy)) {
       this.report("正在保存，请稍后再试");
       return;
     }
-    const note = this.tabs.find((t) => t.dirty);
+    const note = this.tabs.find((t) => t.dirty && !this.discarded.has(t));
     if (!note) {
-      void getCurrentWindow().destroy();
+      this.closing = true;
+      document.body.inert = true;
+      void this.checkpoint()
+        .then(() => {
+          for (const tab of this.discarded) {
+            clearTimeout(tab.analysis);
+            localStorage.removeItem("draft:" + tab.key);
+          }
+          return getCurrentWindow().destroy();
+        })
+        .catch(() => {
+          document.body.inert = false;
+          this.closing = false;
+          for (const tab of this.discarded) tab.backup();
+          this.resumeEditing();
+          this.report("无法关闭窗口");
+        });
       return;
     }
+    this.exitTab ??= this.current;
     this.current = note;
     this.tabs.forEach((t) => t.pauseAutosave(true));
     this.prompt = { note, exit: true };
@@ -184,15 +278,21 @@ class Workspace {
       !(await note.save(note.conflict || !!note.error))
     ) {
       this.prompt = undefined;
-      this.tabs.forEach((t) => t.pauseAutosave(false));
+      this.resumeEditing();
       this.select(note);
       return;
     }
     this.prompt = undefined;
     if (action === "cancel") {
-      this.tabs.forEach((t) => t.pauseAutosave(false));
+      this.resumeEditing();
     } else {
-      this.close(note, true);
+      if (exit && action === "discard" && note.file) {
+        // Keep the tab, but reopen the disk version without a draft.
+        this.discarded.add(note);
+      } else if (!exit || action === "discard") {
+        this.close(note, true);
+        if (this.exitTab === note) this.exitTab = this.current;
+      }
       if (exit) this.exit();
     }
     this.notify();

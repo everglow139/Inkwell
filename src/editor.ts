@@ -246,6 +246,27 @@ export class Note {
       this.changed();
     }
   }
+  restore({
+    mode,
+    anchor,
+    head,
+    scroll,
+  }: {
+    mode: Mode;
+    anchor: number;
+    head: number;
+    scroll: number;
+  }) {
+    const limit = (p: number) =>
+      Math.max(0, Math.min(p, this.view.state.doc.length));
+    this.mode = mode === "read" || mode === "source" ? mode : "live";
+    this.view.dispatch({
+      selection: { anchor: limit(anchor), head: limit(head) },
+      effects: modes.reconfigure(surface(this.mode)),
+    });
+    this.scroll = scroll;
+    this.analyze();
+  }
   switchMode(mode: Mode) {
     if (mode === this.mode) return;
     const view = this.view,

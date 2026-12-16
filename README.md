@@ -1,12 +1,16 @@
-# Inkwell 0.3.0
+# Inkwell 0.4.0
 
 面向 Windows x64 的本地 Markdown 编辑器。Tauri 2 提供桌面窗口和 Rust 文件操作，React 负责界面，CodeMirror 6 维护各标签页的文本、选区和撤销历史。
 
 ## 开始写作
 
-本次构建的免安装版在 `release/0.3.0/Inkwell.exe`，需要 Windows WebView2 运行时。也可运行同目录中的 x64 安装程序。构建产物未签名。
+本次构建的免安装版在 `release/0.4.0/Inkwell.exe`，需要 Windows WebView2 运行时。也可运行同目录中的 x64 安装程序。构建产物未签名。
 
 第一次启动会在 `%LOCALAPPDATA%\app.inkwell.editor\示例文稿` 下补齐缺失的示例文档和插图。这里的示例是可编辑的本地文件。点击右上角的更多菜单打开个人文件，或在侧栏选择工作目录。
+
+此后启动时会重新打开上次的工作目录和标签页，恢复当前文档、各页的编辑模式、光标或选区及纵向滚动位置。关闭最后一个标签后会保留空白页。升级前的版本没有记录会话，因此升级后首次启动仍显示示例。
+
+桌面版将路径和位置保存在 `%LOCALAPPDATA%\app.inkwell.editor\session-v1.json`，不在该文件中保存正文。恢复时读取磁盘上的最新内容，跳过无法打开的路径并提示。退出时选“不保存”会丢弃修改，已保存过的文件下次仍从磁盘打开。浏览器预览只能重新读取示例文件。
 
 | 快捷键 | 操作 |
 | --- | --- |
@@ -103,4 +107,4 @@ Windows 开发环境使用 Node.js 24、npm、Rust stable MSVC、Visual Studio C
 
 项目使用官方 create-tauri-app 模板。[Live Markdown Core](https://github.com/getlatentic/live-markdown) 采用 MIT 许可，提供 CodeMirror 6 的即时渲染、表格、数学公式等扩展。Inkwell 使用底层编辑扩展并固定其版本，升级时需验证 editorSurface 子模块。视图通过 Compartment 重新配置，原文和撤销栈保持在同一个编辑器状态中。原生对话框使用 rfd，文件暂存使用 tempfile。前端依赖许可在构建后写入 dist/THIRD-PARTY.md。
 
-本版以单机编辑为主。未实现跨文件搜索、历史版本管理、工作区会话恢复、独立图片资源管理、PDF 和 Word 导出。未加入 Git、双链管理或文献管理。
+本版以单机编辑为主。未实现跨文件搜索、历史版本管理、独立图片资源管理、PDF 和 Word 导出。未加入 Git、双链管理或文献管理。

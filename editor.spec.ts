@@ -78,6 +78,8 @@ test("关闭确认期间暂停自动保存，取消关闭后恢复", async ({ pa
         transformCallback: () => 1,
         invoke: async (cmd: string, args: { text: string }) => {
           switch (cmd) {
+            case "load_session":
+              return null;
             case "samples":
               return { ...file, folder: true, id: 0 };
             case "children":

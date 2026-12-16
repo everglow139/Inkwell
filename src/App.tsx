@@ -94,7 +94,7 @@ const modes: [Mode, string, LucideIcon][] = [
 ];
 export default function App() {
   const [, update] = useReducer((i) => i + 1, 0);
-  b.notify = update;
+  b.render = update;
   const n = b.current;
   const host = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState(true),
@@ -112,9 +112,25 @@ export default function App() {
     const view = n.view;
     host.current.append(view.dom);
     if (n.mode !== "read") view.focus();
+    const savedTop = n.scroll;
+    // CodeMirror adjusts its virtual viewport after measuring actual line heights.
+    // Apply the saved offset after that pass, unless the user has taken control.
     view.requestMeasure();
-    view.scrollDOM.scrollTop = n.scroll;
+    let frame = 0;
+    const cancel = () => cancelAnimationFrame(frame);
+    const inputs = ["wheel", "pointerdown", "keydown", "touchstart"];
+    if (savedTop > 0) {
+      for (const event of inputs) window.addEventListener(event, cancel, true);
+      frame = requestAnimationFrame(() => {
+        view.scrollDOM.scrollTop = savedTop;
+        view.requestMeasure();
+        frame = requestAnimationFrame(() => {
+          view.scrollDOM.scrollTop = savedTop;
+        });
+      });
+    } else view.scrollDOM.scrollTop = 0;
     const track = () => {
+      b.schedule();
       const top = view.scrollDOM.scrollTop;
       let pos = 0;
       for (const h of n.headings) {
@@ -133,6 +149,9 @@ export default function App() {
       .querySelector(".tab.chosen")
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     return () => {
+      cancel();
+      for (const event of inputs)
+        window.removeEventListener(event, cancel, true);
       view.scrollDOM.removeEventListener("scroll", track);
       n.scroll = view.scrollDOM.scrollTop;
       view.dom.remove();

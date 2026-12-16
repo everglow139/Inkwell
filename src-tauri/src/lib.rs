@@ -1,5 +1,6 @@
 mod ai;
 mod credentials;
+mod session;
 use serde::Serialize;
 use std::{
     fs,
@@ -232,6 +233,8 @@ pub fn run() {
             });
         })
         .invoke_handler(tauri::generate_handler![
+            session::load_session,
+            session::save_session,
             samples,
             pick,
             children,
