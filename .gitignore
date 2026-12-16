@@ -13,8 +13,7 @@ dist-ssr
 *.local
 
 # Editor directories and files
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 .idea
 .DS_Store
 *.suo
@@ -28,3 +27,23 @@ dist-ssr
 *.local.png
 /release/
 /AGENTS.md
+
+# Local environment and signing material
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pfx
+*.p12
+*.key
+*.jks
+*.keystore
+*.key.password
+
+# Local workspace and generated reports
+/session-v1.json
+/coverage/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+*.tsbuildinfo
