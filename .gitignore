@@ -27,3 +27,4 @@ dist-ssr
 /playwright-report/
 *.local.png
 /release/
+/AGENTS.md
