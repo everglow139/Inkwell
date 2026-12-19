@@ -203,9 +203,25 @@ fn image(files: &Files, uri: &str) -> Option<(&'static str, Vec<u8>)> {
     let url = tauri::Url::parse(uri).ok()?;
     let mut q = url.query_pairs();
     let path = files.get(q.next()?.1.parse().ok()?).ok()?;
+    read_image(&path, &q.next()?.1, u64::MAX)
+}
+
+#[tauri::command]
+async fn ai_image(files: State<'_, Files>, id: usize, relative: String) -> Result<String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let path = files.get(id)?;
+    let (mime, data) = read_image(&path, &relative, 8 * 1024 * 1024)
+        .ok_or("图片不可读、超出文档目录或大于 8 MiB")?;
+    if mime == "image/svg+xml" {
+        return Err("请将 SVG 转为 PNG 后发送".into());
+    }
+    Ok(format!("data:{mime};base64,{}", STANDARD.encode(data)))
+}
+
+fn read_image(path: &Path, relative: &str, limit: u64) -> Option<(&'static str, Vec<u8>)> {
     let root = path.parent()?.canonicalize().ok()?;
-    let img = root.join(q.next()?.1.as_ref()).canonicalize().ok()?;
-    if !img.starts_with(root) {
+    let img = root.join(relative).canonicalize().ok()?;
+    if !img.starts_with(root) || !img.is_file() || img.metadata().ok()?.len() > limit {
         return None;
     }
     let mime = match img.extension()?.to_str()?.to_lowercase().as_str() {
@@ -249,6 +265,7 @@ pub fn run() {
             credentials::ai_key_status,
             credentials::configure_ai_key,
             credentials::forget_ai_key,
+            ai_image,
             ai::ask_ai,
             ai::stop_ai
         ])

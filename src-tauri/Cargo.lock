@@ -1670,6 +1670,7 @@ dependencies = [
 name = "inkwell"
 version = "0.4.0"
 dependencies = [
+ "base64 0.22.1",
  "keyring",
  "reqwest 0.12.28",
  "rfd",

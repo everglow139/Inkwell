@@ -14,6 +14,8 @@ pub struct Request {
     model: String,
     instruction: String,
     context: String,
+    #[serde(default)]
+    images: Vec<String>,
 }
 
 pub(crate) fn endpoint(base: &str) -> Result<Url, String> {
@@ -48,6 +50,25 @@ fn network_error(e: reqwest::Error) -> String {
     }
 }
 
+fn user_content(instruction: &str, images: &[String]) -> Result<serde_json::Value, String> {
+    if images.is_empty() {
+        return Ok(json!(instruction));
+    }
+    if images.len() > 4 || images.iter().map(String::len).sum::<usize>() > 16 * 1024 * 1024 {
+        return Err("最多发送 4 张图片，编码后合计不超过 16 MiB".into());
+    }
+    let mut parts = vec![json!({"type":"text","text":instruction})];
+    for url in images {
+        if !["png", "jpeg", "gif", "webp"]
+            .iter()
+            .any(|mime| url.starts_with(&format!("data:image/{mime};base64,")))
+        {
+            return Err("仅支持 PNG、JPEG、GIF 和 WebP 图片".into());
+        }
+        parts.push(json!({"type":"image_url","image_url":{"url":url}}));
+    }
+    Ok(json!(parts))
+}
 async fn generate(req: Request, keys: &crate::credentials::Keys) -> Result<String, String> {
     let url = endpoint(&req.base)?;
     if req.model.trim().is_empty() || req.instruction.trim().is_empty() {
@@ -66,7 +87,8 @@ async fn generate(req: Request, keys: &crate::credentials::Keys) -> Result<Strin
     if !req.context.is_empty() {
         messages.push(json!({"role":"user","content":format!("待处理素材：\n{}",req.context)}));
     }
-    messages.push(json!({"role":"user","content":req.instruction}));
+    let content = user_content(&req.instruction, &req.images)?;
+    messages.push(json!({"role":"user","content":content}));
     let key = keys.for_request(&url)?;
     let mut request = client
         .post(url)
@@ -139,6 +161,17 @@ pub async fn ask_ai(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn image_parts() {
+        let img = "data:image/png;base64,AAAA".to_string();
+        assert_eq!(user_content("问", &[]).unwrap(), "问");
+        assert_eq!(
+            user_content("问", std::slice::from_ref(&img)).unwrap()[1]["image_url"]["url"],
+            img
+        );
+        assert!(user_content("问", &["https://example.org/x.png".into()]).is_err());
+        assert!(user_content("问", &vec![img; 5]).is_err());
+    }
     #[test]
     fn compatible_endpoints() {
         assert_eq!(
