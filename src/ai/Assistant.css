@@ -126,10 +126,10 @@
   border-top: 1px solid var(--line);
   padding-top: 13px;
 }
-.ai-result pre {
+.ai-markdown {
   background: var(--paper);
   padding: 14px;
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
   user-select: text;
   line-height: 1.8;
@@ -170,4 +170,56 @@
   .app:has(.assistant) .page .cm-editor .cm-scroller {
     padding-inline: 20px;
   }
+}
+
+.ai-markdown > :first-child {
+  margin-top: 0;
+}
+.ai-markdown > :last-child {
+  margin-bottom: 0;
+}
+.ai-markdown pre {
+  overflow: auto;
+  padding: 10px;
+  background: var(--selected);
+}
+.ai-markdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+.ai-markdown table {
+  border-collapse: collapse;
+}
+.ai-markdown :is(td, th) {
+  padding: 4px;
+  border: 1px solid var(--line);
+}
+.ai-markdown blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--green);
+}
+.ai-markdown :is(h1, h2, h3) {
+  font-size: 1.15em;
+}
+.ai-gallery > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+}
+.ai-gallery button {
+  border: 2px solid var(--line);
+  padding: 3px;
+  height: 72px;
+  justify-content: center;
+}
+.ai-gallery button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--selected);
+}
+.ai-gallery img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }

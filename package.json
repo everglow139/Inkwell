@@ -22,7 +22,9 @@
     "@codemirror/view": "^6.44.3",
     "@latentic/live-markdown-core": "0.7.1",
     "@tauri-apps/api": "^2",
+    "dompurify": "^3.5.1",
     "lucide-react": "^1.91.0",
+    "marked": "^16.4.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

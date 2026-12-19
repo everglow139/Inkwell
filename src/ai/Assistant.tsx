@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { attachments, extractImages, renderReply } from "./markdown";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isolateHistory } from "@codemirror/commands";
 import { type Text } from "@codemirror/state";
@@ -18,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type { Note } from "../editor/editor";
-import { desktop } from "../workspace/files";
+import { desktop, imageURL } from "../workspace/files";
 import { book } from "../workspace/workspace";
 import "./Assistant.css";
 
@@ -138,21 +139,40 @@ export default function Assistant({ note, config, configure, close }: Props) {
   const action = actions[mode];
   const qa = action.label === "问答";
   const previous = scope === "previous" ? result : undefined;
+  const imageOnly = scope === "images";
+  const gallery = useMemo(
+    () => (imageOnly ? extractImages(doc.toString()).sources : []),
+    [imageOnly, doc, config.base, config.model, note.file],
+  );
+  const [picked, pick] = useState<{ gallery: string[]; index: number }>();
+  const selected = picked?.gallery === gallery ? picked.index : -1;
   const from =
     previous?.from ??
     (scope === "document"
       ? 0
-      : scope === "none"
+      : scope === "none" || imageOnly
         ? selection.main.head
         : selection.main.from);
   const to =
     previous?.to ??
     (scope === "document"
       ? doc.length
-      : scope === "none"
+      : scope === "none" || imageOnly
         ? from
         : selection.main.to);
-  const length = previous?.text.length ?? to - from;
+  const material = useMemo(
+    () => extractImages(previous?.text ?? doc.sliceString(from, to)),
+    [previous, doc, from, to, config.base, config.model, scope],
+  );
+  const [approved, approve] = useState<typeof material>();
+  const include = imageOnly
+    ? selected >= 0
+    : approved === material && !previous;
+  const html = useMemo(
+    () => (result ? renderReply(result.text) : ""),
+    [result],
+  );
+  const length = material.context.length;
   const stale = result && !doc.eq(result.doc);
   const readonly = note.mode === "read";
   const host = validHost(config.base);
@@ -161,7 +181,8 @@ export default function Assistant({ note, config, configure, close }: Props) {
     host &&
     config.model &&
     !settings &&
-    (mode === 0 || qa ? prompt.trim() : length > 0) &&
+    (!imageOnly || include) &&
+    (mode === 0 || qa ? prompt.trim() : length > 0 || include) &&
     !(previous && stale);
   function cancel() {
     const id = pending.current;
@@ -224,7 +245,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
   }
   async function ask() {
     if (!canAsk || pending.current) return;
-    const context = previous?.text ?? doc.sliceString(from, to);
+    const { context, sources } = material;
     const instruction = [
       action.instruction,
       mode === 1 ? "目标语言：" + language : "",
@@ -233,12 +254,21 @@ export default function Assistant({ note, config, configure, close }: Props) {
       .filter(Boolean)
       .join("\n");
     const id = crypto.randomUUID();
+    approve(undefined);
+    pick(undefined);
     pending.current = id;
     setBusy(true);
     setError("");
     try {
+      const images = include
+        ? await attachments(
+            imageOnly ? [gallery[selected]] : sources,
+            note.file?.id,
+          )
+        : [];
+      if (pending.current !== id) return;
       const text = await invoke<string>("ask_ai", {
-        request: { id, ...config, instruction, context },
+        request: { id, ...config, instruction, context, images },
       });
       if (pending.current !== id) return;
       setResult({
@@ -450,6 +480,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
                     : "选中文字"}
                 </option>
                 <option value="none">{qa ? "仅发送问题" : "仅发送要求"}</option>
+                <option value="images">仅图片（不发送正文）</option>
                 <option value="document">整篇文档</option>
                 {result && (
                   <option value="previous">
@@ -458,6 +489,70 @@ export default function Assistant({ note, config, configure, close }: Props) {
                 )}
               </select>
             </label>
+            {imageOnly && (
+              <div className="ai-gallery">
+                <p>
+                  {!gallery.length
+                    ? "当前文档没有可识别的 Markdown 图片。请先插入图片。"
+                    : selected < 0
+                      ? "点击一张图片，仅随本次请求发送。"
+                      : "已选择第 " + (selected + 1) + " 张图片，点击可取消。"}
+                </p>
+                <div>
+                  {gallery.map((src, i) => {
+                    const url = imageURL(note.file, src);
+                    const supported = !!url && !/\.svg$/i.test(src);
+                    return (
+                      <button
+                        type="button"
+                        key={i}
+                        disabled={busy || !supported}
+                        aria-label={"图片 " + (i + 1)}
+                        aria-pressed={selected === i}
+                        onClick={() =>
+                          pick(
+                            selected === i ? undefined : { gallery, index: i },
+                          )
+                        }
+                      >
+                        {supported ? (
+                          <img
+                            loading="lazy"
+                            src={url}
+                            alt={"图片 " + (i + 1)}
+                          />
+                        ) : (
+                          "不支持"
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {!previous && material.sources.length > 0 && (
+              <>
+                <label className="remember">
+                  <input
+                    type="checkbox"
+                    disabled={busy}
+                    checked={include}
+                    onChange={(e) =>
+                      approve(e.target.checked ? material : undefined)
+                    }
+                  />
+                  附带 {material.sources.length} 张图片（需视觉模型）
+                </label>
+                <p style={{ overflowWrap: "anywhere" }}>
+                  {material.sources
+                    .slice(0, 4)
+                    .map((src) =>
+                      src.startsWith("data:") ? "内嵌图片" : src.slice(0, 160),
+                    )
+                    .join("、")}
+                </p>
+              </>
+            )}
             {mode === 1 && (
               <label>
                 目标语言
@@ -498,7 +593,12 @@ export default function Assistant({ note, config, configure, close }: Props) {
               }}
             />
             <p>
-              {host ? "发送至 " + host : "请先设置 API"} · {length} 个素材字符
+              {host ? "发送至 " + host : "请先设置 API"} ·{" "}
+              {imageOnly
+                ? include
+                  ? "1 张图片，不发送正文"
+                  : "未选择图片"
+                : length + " 个素材字符"}
             </p>
             {busy ? (
               <button
@@ -520,7 +620,7 @@ export default function Assistant({ note, config, configure, close }: Props) {
                 <kbd>Ctrl ↵</kbd>
               </button>
             )}
-            {!qa && !length && mode !== 0 && (
+            {!imageOnly && !qa && !length && mode !== 0 && (
               <p>请在编辑器中选中文字，或手动切换发送范围。</p>
             )}
           </>
@@ -552,7 +652,10 @@ export default function Assistant({ note, config, configure, close }: Props) {
             {result.question && (
               <p style={{ overflowWrap: "anywhere" }}>{result.question}</p>
             )}
-            <pre>{result.text}</pre>
+            <div
+              className="ai-markdown"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
             {result.question ? null : stale ? (
               <p>原文已更改，请重新生成或复制结果。</p>
             ) : readonly ? (

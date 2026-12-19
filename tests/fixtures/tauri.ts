@@ -8,7 +8,7 @@ type Args = {
   base: string;
   key?: string;
   remember?: boolean;
-  request: { context: string; instruction: string };
+  request: { images?: string[]; context: string; instruction: string };
 };
 
 // Playwright serializes this callback. Keep mock state inside each page.
@@ -89,6 +89,11 @@ export async function installTauri(page: Page, scenario: Scenario) {
         case "ask_ai":
           if ("key" in args.request) throw Error("重复传递密钥");
           sessionStorage.lastContext = args.request.context;
+          sessionStorage.imageSize = String(
+            args.request.images?.[0]?.length ?? 0,
+          );
+          if (args.request.instruction.includes("测试排版"))
+            return "## 标题\n\n**重点**\n\n![x](https://example.org/image.png)<script>alert(1)</script>";
           if (args.request.instruction.includes("等待"))
             await new Promise((r) => setTimeout(r, 500));
           return "Lakeside";
