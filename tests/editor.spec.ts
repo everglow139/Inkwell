@@ -152,3 +152,59 @@ test("删空或撤销至原文后清除待保存状态和草稿，重做重新�
   await p.keyboard.press("Control+y");
   await expect(dirty).toHaveCount(1);
 });
+
+test("正文跟随编辑区宽度，阅读与编辑居中且源码独立", async ({ page: p }) => {
+  const check = async () => {
+    await expect
+      .poll(() =>
+        p.locator(".cm-scroller").evaluate((s) => {
+          const c = s.querySelector(".cm-content")!.getBoundingClientRect();
+          const page = s.closest(".page")!.getBoundingClientRect();
+          const pad = Math.max(20, Math.min(64, page.width * 0.04));
+          const width = Math.min(1400, s.clientWidth - pad * 2);
+          return Math.max(
+            Math.abs(parseFloat(getComputedStyle(s).paddingLeft) - pad),
+            Math.abs(c.width - width),
+            Math.abs(
+              c.left -
+                s.getBoundingClientRect().left -
+                (s.clientWidth - width) / 2,
+            ),
+            s.scrollWidth - s.clientWidth,
+          );
+        }),
+      )
+      .toBeLessThan(2);
+  };
+  await check();
+  await p.getByTitle("收起侧栏").click();
+  await check();
+  await p.setViewportSize({ width: 1920, height: 900 });
+  await expect
+    .poll(() =>
+      p
+        .locator(".cm-image-widget")
+        .evaluate((e) => e.getBoundingClientRect().width),
+    )
+    .toBeGreaterThan(780);
+  await check();
+  await p.getByTitle("阅读", { exact: true }).click();
+  await check();
+  await p.getByTitle("展开侧栏").click();
+  await p.getByText("Markdown 速查.md").click();
+  await expect(p.locator(".katex").first()).toBeAttached();
+  await p.setViewportSize({ width: 1320, height: 850 });
+  await check();
+  await p.getByTitle("更多操作").click();
+  await p.getByText("AI 写作助手", { exact: true }).click();
+  await check();
+  await p.setViewportSize({ width: 760, height: 810 });
+  await check();
+  await p.keyboard.press("F8");
+  await expect(p.locator("footer")).toBeHidden();
+  await check();
+  await p.keyboard.press("Escape");
+  await p.getByTitle("源码", { exact: true }).click();
+  await expect(p.locator(".cm-scroller")).toHaveCSS("padding-left", "20px");
+  await expect(p.locator(".cm-content")).toHaveCSS("max-width", "none");
+});

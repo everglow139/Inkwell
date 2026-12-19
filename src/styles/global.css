@@ -316,12 +316,17 @@ header {
   position: relative;
   user-select: text;
 }
+.page:is(.live, .read) {
+  container-type: inline-size;
+  min-width: 0;
+}
 .page .cm-editor {
   height: 100%;
   outline: 0;
 }
 .page .cm-editor .cm-scroller {
-  padding: 0 clamp(30px, 6vw, 112px);
+  padding: 0 clamp(20px, 4%, 64px);
+  padding-inline: clamp(20px, 4cqi, 64px);
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -337,8 +342,12 @@ header {
   color: var(--ink);
   margin: 0 auto;
   padding: clamp(28px, 5vh, 70px) 0 42vh;
-  max-width: 780px;
+  max-width: 1400px;
   letter-spacing: 0.025em;
+}
+.page:is(.live, .read) .cm-editor .cm-content {
+  min-width: 0;
+  width: 100%;
 }
 .page:not(.read) .cm-editor .cm-content {
   caret-color: var(--green);
@@ -568,9 +577,6 @@ kbd {
     padding: 0 6px;
     gap: 2px;
     font-size: 11px;
-  }
-  .page .cm-editor .cm-scroller {
-    padding-inline: 28px;
   }
 }
 
